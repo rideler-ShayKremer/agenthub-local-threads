@@ -1,4 +1,13 @@
-# agenthub-local-threads — .gitignore (draft for decision doc 0008)
+# agenthub-local-threads — .gitignore (v6 merged candidate, 2026-12-18)
+# Merged: v3 security text + full GitHub Python template coverage
+# v6: fixes from Ping isolated v5 check (22:32 IST) — see 0023 review.
+# Colliding runtime dir names: data extensions hidden at ANY depth,
+# code extensions stay visible (src/messages/parser.py ships).
+# Canonical runtime lives OUTSIDE the repo; a release allowlist of
+# exact paths is mandatory — gitignore is only defense-in-depth.
+# already in the repo, minus re-allow exceptions for local config.
+# The only exceptions (!.env.example, !.vscode/extensions.json) are
+# visible on purpose and may pass ONLY via allowlist + leak scan.
 # Rule: public repo holds code, schemas, adapters, tests, docs ONLY.
 # Real conversation data, project names, and secrets never enter Git.
 # This file is defense-in-depth; the leak-scan gate before every push
@@ -6,22 +15,78 @@
 # remains the binding check. A gitignore alone is not security.
 
 # --- AgentHub runtime data (never commit) ---
+# Anchored to the repo root on purpose: unanchored projects/ or
+# messages/ would also silently swallow legitimate source code
+# such as src/messages/parser.py and demo fixtures under examples/.
 /data/
-data/
-projects/
-threads/
-messages/
-attachments/
-inbox/
-outbox/
-archive/
-exports/
-backups/
+/projects/
+/threads/
+/messages/
+/attachments/
+/inbox/
+/outbox/
+/archive/
+/exports/
+/backups/
 *.thread.md
+# Data files under runtime-named dirs, any depth (Ping v5 check):
+# conversation/transcript/notes exports must not slip through a
+# nested copy, while .py/.js source under the same names ships.
+**/messages/*.md
+**/messages/*.txt
+**/messages/*.csv
+**/messages/*.json
+**/messages/*.jsonl
+**/messages/*.yaml
+**/messages/*.yml
+**/threads/*.md
+**/threads/*.txt
+**/threads/*.csv
+**/threads/*.json
+**/threads/*.jsonl
+**/attachments/*.md
+**/attachments/*.txt
+**/attachments/*.csv
+**/attachments/*.json
+**/attachments/*.jsonl
+**/attachments/*.yaml
+**/attachments/*.yml
+**/attachments/*.pdf
+**/attachments/*.docx
+**/attachments/*.xlsx
+**/inbox/*.md
+**/inbox/*.txt
+**/inbox/*.csv
+**/inbox/*.json
+**/inbox/*.jsonl
+**/outbox/*.md
+**/outbox/*.txt
+**/outbox/*.csv
+**/outbox/*.json
+**/outbox/*.jsonl
+**/projects/*.md
+**/projects/*.txt
+**/projects/*.csv
+**/projects/*.jsonl
+conversation*.txt
+conversation*.md
+conversation*.csv
+conversation*.json
+transcript*.txt
+transcript*.md
+transcript*.csv
+transcript*.json
+transcript*.jsonl
+# Runtime filenames blocked at ANY depth: a copy under an
+# unexpected path must not slip through (Ping ACK-0014).
+# Legitimate docs with these names get renamed, security first.
 THREAD.md
 STATUS.md
 DECISIONS.md
 registry.yaml
+registry.yml
+registry.json
+registry.toml
 agents.local.yaml
 *.local.yaml
 *.local.yml
@@ -31,32 +96,78 @@ agents.local.yaml
 # --- Secrets and credentials ---
 .env
 .env.*
-!.env.example
+!/.env.example
+.envrc
+.envrc.*
 *.pem
 *.key
 *.p12
 *.pfx
 *.crt
 *.cer
+*.asc
+*.gpg
+*.keystore
+*.jks
 id_rsa*
 id_ed25519*
 *.ppk
-credentials*
+# Narrow on purpose: blanket *secret* / *token* / credentials*
+# would silently swallow source files such as src/secret_scanner.py
+# (the leak scanner itself) and src/token_utils.py.
+credentials.json
+credentials.yaml
+credentials.yml
+.credentials/
 *credentials*.json
-*secret*
-*token*
-*password*
+service-account*.json
+*-adminsdk-*.json
+application_default_credentials.json
+secrets/
+*.secret
+secret*.json
+secret*.yaml
+secret*.yml
+*.token
+token*.json
+tokens.json
+password*.txt
 *.kdbx
 .aws/
 .ssh/
 .gnupg/
+.kube/
+.docker/
+**/.config/gcloud/
+kubeconfig
+kubeconfig.*
+.git-credentials
 .netrc
 .npmrc
 .pypirc
 auth.json
 session*.json
+session*.txt
+session*.yaml
+session*.yml
 cookies*.txt
+cookies*.json
+cookies*.yaml
+cookies*.yml
+private*.json
+private*.yaml
+private*.yml
 *.cookie
+seed-phrase*
+wallet.dat
+*.tfvars
+*.tfvars.json
+*.tfstate
+*.tfstate.*
+# Network captures carry cookies and auth headers
+*.har
+*.pcap
+*.pcapng
 
 # --- Databases, indexes, state ---
 *.db
@@ -65,11 +176,17 @@ cookies*.txt
 *.db-shm
 *.sqlite
 *.sqlite3
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-journal
+*.sqlite3-wal
+*.sqlite3-shm
 index.db
-state/
-.cache/
-tmp/
-temp/
+/state/
+/.cache/
+/tmp/
+/temp/
 *.tmp
 *.bak
 *.orig
@@ -78,10 +195,40 @@ temp/
 
 # --- Logs and diagnostics ---
 *.log
-logs/
+*.jsonl
+/logs/
 *.trace
 crash*.txt
 dump*.txt
+dump*.sql
+*-dump.sql
+*_dump.sql
+*.dump
+# Archives are a classic accidental-backup leak; releases go
+# through GitHub Releases, not committed zip/tar files.
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.7z
+*.rar
+
+
+# --- v3 additions (Ping review of v2, security-first) ---
+# *.local.* may also hide a legitimate module named that way;
+# accepted tradeoff, security first — rename such a module.
+*.local.*
+profile.local.*
+.gitconfig
+**/.git/config
+config.local.*
+*.sqlite.bak
+*.db.bak
+*-backup.sql
+*_backup.sql
+backup*.sql
+*.sql.gz
+*.dump.gz
 
 # --- Python ---
 __pycache__/
@@ -92,7 +239,7 @@ venv/
 env/
 .Python
 build/
-dist/
+/dist/
 *.egg-info/
 .eggs/
 .pytest_cache/
@@ -112,8 +259,8 @@ dist-ssr/
 *.local
 
 # --- Editors / OS ---
-.vscode/*
-!.vscode/extensions.json
+**/.vscode/*
+!/.vscode/extensions.json
 .idea/
 *.iml
 .DS_Store
@@ -142,8 +289,8 @@ test-results/
 develop-eggs/
 downloads/
 eggs/
-lib/
-lib64/
+/lib/
+/lib64/
 parts/
 sdist/
 var/
@@ -178,15 +325,14 @@ profile_default/
 ipython_config.py
 .pdm-python
 .pdm-build/
-.pixi/*
-!.pixi/config.toml
+**/.pixi/*
+# NOTE: no !.pixi/config.toml exception — local config stays blocked (Ping 0010).
 __pypackages__/
 celerybeat-schedule*
 celerybeat.pid
 *.rdb
 *.aof
 *.pid
-.envrc
 ENV/
 env.bak/
 venv.bak/
@@ -203,4 +349,4 @@ cython_debug/
 .abstra/
 tempCodeRunnerFile.py
 __marimo__/
-.streamlit/secrets.toml
+**/.streamlit/secrets.toml
