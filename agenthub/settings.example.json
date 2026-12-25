@@ -1,0 +1,10 @@
+{
+  "owner": {"id": "owner", "address": "owner:me"},
+  "agents": [
+    {"id": "writer", "address": "team:writer", "key": ""},
+    {"id": "checker", "address": "team:checker", "key": ""}
+  ],
+  "threads": [
+    {"id": "main", "name": "Main thread", "folder": "C:\\AgentHub\\main\\messages", "show_text": true}
+  ]
+}
