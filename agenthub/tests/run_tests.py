@@ -192,7 +192,8 @@ class Case(unittest.TestCase):
     def test_many_copies(self):
         same, clash = rid(), rid()
         said = self.copies([[(same, "b"), (clash, f"text {n}")] for n in range(4)])
-        self.eq("same task from four processes: one file", (1, 1), (len([n for n in files(self.box) if same in n]), len({s[0] for s in said})))
+        made = [n for n in files(self.box) if same in n]
+        self.eq("same task from four processes: one file", (1, made * 4), (len(made), [s[0] for s in said]))
         self.eq("different text: one wins, three are refused", (1, 3), (len([n for n in files(self.box) if clash in n]), [s[1] for s in said].count("REQUEST_USED")))
         said = self.copies([[(rid(), "b") for _ in range(3)] for _ in range(4)])
         self.eq("every other task is one file", 12, len(set(sum(said, [])) & set(files(self.box))))
