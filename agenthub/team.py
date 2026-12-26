@@ -156,7 +156,7 @@ class Team:
             if not got:
                 broken += [name] if known else []
                 continue
-            if not known and not signed and 0 <= time.time() - got[0].st_mtime < SETTLE:
+            if not known and not signed and -1 < time.time() - got[0].st_mtime < SETTLE:        # a file time can be a little ahead of the clock on Windows
                 continue        # it may still be growing
             proof = read_plain(folder / (name + ".sig"), 4096) if signed else None
             found[name] = (match, got[0], got[1], proof[1].decode("ascii", "replace").replace("\r\n", "\n") if proof else "" if not signed else "?")

@@ -812,6 +812,9 @@ class Case(unittest.TestCase):
         name = "0001__2026-01-31__team-checker__a.md"
         (self.box / name).write_text("---\n", "utf-8")
         self.eq("a file from this second waits", 0, len(self.t.view("work")["items"]))
+        new = next(self.box.glob("*.md"))
+        with mock.patch("team.time.time", lambda now=new.stat().st_mtime: now - 0.01):
+            self.eq("also if its time is a little ahead of the clock", 0, len(self.t.view("work")["items"]))
         self.agent(name)
         self.eq("then counts, with no false alarm", (1, []), (len(self.t.view("work")["items"]), self.kinds()))
 
