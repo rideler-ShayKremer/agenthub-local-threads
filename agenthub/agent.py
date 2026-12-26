@@ -23,8 +23,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from core import (NAME, PUBLIC, Box, HubError, check_text, code, folder_id, need, new_key, plain_ancestors, public_key, read_plain,
-                  sha, sign, statement, verify)
+from core import (NAME, PUBLIC, Box, HubError, check_text, code, folder_id, need, new_key, plain_ancestors, print_utf8, public_key,
+                  read_plain, sha, sign, statement, verify)
 from jobs import EFFORT, SEAT, STATES, body, header, items, seal
 
 
@@ -183,6 +183,7 @@ class Thread:
 
 
 def main():
+    print_utf8()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     kinds = parser.add_subparsers(dest="do", required=True)
     kinds.add_parser("new-key").add_argument("file")

@@ -21,7 +21,7 @@ from urllib.parse import parse_qs, urlsplit
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import local
-from core import HubError, need, plain_ancestors, read_plain
+from core import HubError, need, plain_ancestors, print_utf8, read_plain
 from team import Team
 
 FILES = {"/": ("index.html", "text/html"), "/app.js": ("app.js", "text/javascript"), "/app.css": ("app.css", "text/css")}
@@ -180,6 +180,7 @@ def already_running(port, note):
 
 
 def main():
+    print_utf8()
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--settings", required=True)
     parser.add_argument("--private", help="folder for the page's key and list. Default: in your own user folder, away from the threads")
