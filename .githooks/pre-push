@@ -1,0 +1,11 @@
+#!/bin/sh
+# Stops a push that fails the leak check. Turn on once per clone:
+#   git config core.hooksPath .githooks
+# Tries each name, because on Windows "python3" can be a link to the Store.
+for python in python3 python py; do
+  if "$python" -c "" 2>/dev/null; then
+    exec "$python" -I -B "$(git rev-parse --show-toplevel)/tools/leak_check.py" --pre-push
+  fi
+done
+echo "LEAK CHECK COULD NOT RUN: Python was not found" >&2
+exit 2

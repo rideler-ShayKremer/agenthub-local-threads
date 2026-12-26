@@ -1,0 +1,13 @@
+# Every file that may be in this public repository, one exact path per line.
+# The leak check fails for any other path. See docs/LEAK_CHECK.md.
+# Keep the line of a file that you delete or rename: it is still in the history.
+.githooks/.gitattributes
+.githooks/pre-push
+.github/workflows/leak-check.yml
+.gitignore
+LICENSE
+README.md
+docs/LEAK_CHECK.md
+tools/allowed_files.txt
+tools/leak_check.py
+tools/test_leak_check.py

@@ -1,0 +1,19 @@
+name: leak check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  leak-check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: go install github.com/zricethezav/gitleaks/v8@v8.30.1
+      - run: python -I -B tools/test_leak_check.py
+      - run: python -I -B tools/leak_check.py
