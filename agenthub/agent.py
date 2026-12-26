@@ -203,6 +203,7 @@ def main():
                 one.add_argument(field, default="")
         one.add_argument("file")
     args = parser.parse_args()
+    sys.stdout.reconfigure(encoding="utf-8")        # a Windows pipe cannot take every letter of a message
     try:
         path = Path(args.file).absolute()
         if args.do == "new-key":

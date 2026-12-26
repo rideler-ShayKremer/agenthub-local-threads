@@ -15,29 +15,35 @@ LIMIT = 27_000      # bytes: Windows allows about 32,000 characters on a command
 PLACES = {"codex": "OpenAI, through the Codex program on this computer and your own account",
           "gemini": "Google, through the Gemini program on this computer and your own account"}
 KEEP = {"SYSTEMROOT", "COMSPEC", "WINDIR", "PATH", "APPDATA", "LOCALAPPDATA", "USERPROFILE", "HOME", "HOMEDRIVE", "HOMEPATH", "TEMP", "TMP", "PATHEXT",
-        "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "USERNAME", "OS", "PROCESSOR_ARCHITECTURE", "NUMBER_OF_PROCESSORS"}
+        "PROGRAMDATA", "PROGRAMFILES", "PROGRAMFILES(X86)", "USERNAME", "OS", "PROCESSOR_ARCHITECTURE", "NUMBER_OF_PROCESSORS",
+        "USER", "LOGNAME", "TMPDIR", "CODEX_HOME", "XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"}      # Linux: the last two lead to the keyring that holds the sign-in
+SHARED = ("/opt/homebrew/bin", "/usr/local/bin")        # Homebrew and npm. A page that was not started from a terminal often has no such folder in its PATH
 
 
 def find(kind):
     """The command that starts the program, or None."""
-    home = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
-    if kind == "codex":
-        known = sorted((home / "OpenAI" / "Codex" / "bin").glob("*/codex.exe"), key=lambda p: p.stat().st_mtime)
-        path = shutil.which("codex.exe" if os.name == "nt" else "codex") or (str(known[-1]) if known else None)
+    name = "codex" if kind == "codex" else "agy"        # the Gemini program is Google's Antigravity CLI
+    if os.name == "nt":
+        name, home = name + ".exe", Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
+        known = sorted((home / "OpenAI" / "Codex" / "bin").glob("*/codex.exe"), key=lambda p: p.stat().st_mtime, reverse=True) if kind == "codex" else [home / "agy" / "bin" / name]
     else:
-        path = str(home / "agy" / "bin" / "agy.exe") if (home / "agy" / "bin" / "agy.exe").is_file() else None
-    return [path] if path and os.path.isabs(path) else None
+        known = [Path(folder) / name for folder in (Path.home() / ".local" / "bin", *SHARED)]
+    # Codex: the PATH first. Gemini: the installer's own folder first, because other programs are called agy too.
+    places = [name, *map(str, known)] if kind == "codex" else [*map(str, known), name]
+    path = next((found for found in map(shutil.which, places) if found and os.path.isabs(found)), None)
+    return [path] if path else None
 
 
-def _run(command, folder, seconds, given=b""):
+def _run(command, folder, seconds, given=b"", failed="PROGRAM_FAILED"):
     environment = {name: value for name, value in os.environ.items() if name.upper() in KEEP}       # no other secrets of this account
+    environment["PATH"] = os.pathsep.join(filter(None, (environment.get("PATH"), os.path.dirname(command[0]))))      # an npm program needs the node beside it
     try:
         done = subprocess.run(command, cwd=folder, env=environment, input=given, capture_output=True, timeout=seconds, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except subprocess.TimeoutExpired:
         raise HubError("PROGRAM_TIME") from None
     except OSError as error:
         raise HubError("PROGRAM_FAILED", type(error).__name__) from None
-    need(done.returncode == 0, "PROGRAM_FAILED", f"exit {done.returncode}")
+    need(done.returncode == 0, failed, f"exit {done.returncode}")
     return done
 
 
@@ -48,12 +54,12 @@ def ask(kind, text):
     need(len(text.encode("utf-8")) <= LIMIT, "TOO_LONG")
     with tempfile.TemporaryDirectory(prefix="agenthub-run-", ignore_cleanup_errors=True) as folder:
         if kind == "codex":
-            known = _run([*program, "login", "status"], folder, 15)
+            known = _run([*program, "login", "status"], folder, 15, failed="PROGRAM_SIGN_IN")
             need(b"ChatGPT" in known.stdout + known.stderr, "PROGRAM_SIGN_IN", kind)
             done = _run([*program, "exec", "--skip-git-repo-check", "--ephemeral", "--ignore-user-config", "--no-subagents", "--sandbox", "read-only", "-c", 'web_search="disabled"',
                          "-c", "features.shell_tool=false", "-c", 'model_reasoning_effort="low"', "--json", "-"], folder, 125, text.encode("utf-8"))
         else:
-            _run([*program, "login", "--status"], folder, 15)
+            _run([*program, "login", "--status"], folder, 15, failed="PROGRAM_SIGN_IN")
             own = Path.home() / ".gemini" / "antigravity-cli" / "settings.json"
             rules = json.loads(own.read_bytes()).get("permissions", {}) if own.is_file() else {}
             deny = rules.get("deny", []) + [name + "(*)" for name in ("command", "read_file", "write_file", "read_url", "execute_url", "mcp")]

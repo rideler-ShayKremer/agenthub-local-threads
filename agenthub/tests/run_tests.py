@@ -833,7 +833,7 @@ class Case(unittest.TestCase):
     # ---- the tool for agents
 
     def tool(self, *args):
-        done = subprocess.run([sys.executable, "-I", "-B", str(CODE / "agent.py"), *map(str, args)], capture_output=True, text=True)
+        done = subprocess.run([sys.executable, "-I", "-B", str(CODE / "agent.py"), *map(str, args)], capture_output=True, encoding="utf-8")
         return done.returncode, done.stdout
 
     def test_agent_tool(self):
@@ -991,7 +991,7 @@ class Case(unittest.TestCase):
     FAKE = """import json,os,sys
 from pathlib import Path
 here=Path(__file__).parent;plan=json.loads((here/"plan.json").read_text())
-if "login" in sys.argv:print(plan.get("login","Logged in using ChatGPT"));sys.exit(0)
+if "login" in sys.argv:print(plan.get("login","Logged in using ChatGPT"));sys.exit(plan.get("login_exit",0))
 text=sys.stdin.read() if sys.argv[-1]=="-" else sys.argv[-1]
 with open(here/"calls.jsonl","a") as f:f.write(json.dumps(dict(args=sys.argv[1:],text=text,folder=os.listdir("."),secret="AGENTHUB_TEST_SECRET" in os.environ))+"\\n")
 for line in plan["lines"]:print(json.dumps(line))
@@ -1045,7 +1045,7 @@ sys.exit(plan.get("exit",0))
         self.eq("the answer counts and shows where it came from", (90, "small", "model x", "codex", "I would do it in blue", 1000), (answer["fit"], answer["effort"], answer["model"], answer["pasted"], self.text(answer["name"])["body"], answer["tokens"]))
         before = files(self.box)
         for label, error, lines, plan in (("it used a tool", "PROGRAM_FAILED", [dict(type="item.completed", item=dict(type="command_execution"))] + self.codex("x"), {}), ("no answer", "PROGRAM_FAILED", [], {}), ("an error", "PROGRAM_FAILED", [], dict(exit=3)),
-                                          ("the numbers are missing", "PROGRAM_FORMAT", self.codex('{"text": "x"}'), {}), ("a number out of range", "NOT_COUNTED", self.codex('{"text": "x", "fit": 900, "effort": "small"}'), {}), ("not signed in", "PROGRAM_SIGN_IN", [], dict(login="no"))):
+                                          ("the numbers are missing", "PROGRAM_FORMAT", self.codex('{"text": "x"}'), {}), ("a number out of range", "NOT_COUNTED", self.codex('{"text": "x", "fit": 900, "effort": "small"}'), {}), ("signed in, but not with ChatGPT", "PROGRAM_SIGN_IN", [], dict(login="Logged in using an API key")), ("not signed in", "PROGRAM_SIGN_IN", [], dict(login="Not logged in", login_exit=1))):
             self.program(*lines, **plan)
             request = rid()
             self.eq(label, ("failed", error), run(request))
@@ -1069,6 +1069,43 @@ sys.exit(plan.get("exit",0))
         self.eq("words and tokens", ("Hello", 5), local.ask("gemini", "Say hello"))
         self.eq("no tools", [True] * 3, [any(word in arg for arg in calls()[0]["args"]) for word in ("--sandbox", "command(*)", "read_file(*)")])
         self.eq("too long", "TOO_LONG", self.code(local.ask, "gemini", "x" * 27_001))
+        calls = self.program(login_exit=1)
+        self.eq("not signed in: nothing more is sent", ("PROGRAM_SIGN_IN", 1), (self.code(local.ask, "gemini", "x"), len(calls())))
+
+    def test_find_program(self):
+        home, bin, windows = self.root / "home", self.root / "bin", os.name == "nt"
+        bin.mkdir()
+        clean = {k: v for k, v in os.environ.items() if k.upper() not in ("PATH", "HOME", "USERPROFILE", "LOCALAPPDATA")}
+        for patch in (mock.patch.dict(os.environ, dict(clean, PATH=str(bin), HOME=str(home), USERPROFILE=str(home), LOCALAPPDATA=str(home / "Local")), clear=True), mock.patch.object(local, "SHARED", (str(self.root / "brew"),))):
+            patch.start(), self.addCleanup(patch.stop)
+
+        def put(path, mode=0o755):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b""), path.chmod(mode)
+            return [str(path)]
+        same = lambda found: found and [os.path.normcase(found[0])]
+        end = ".exe" if windows else ""
+        own = dict(codex=home / "Local" / "OpenAI" / "Codex" / "bin" / "1" / "codex.exe", gemini=home / "Local" / "agy" / "bin" / "agy.exe") if windows else dict(codex=home / ".local/bin/codex", gemini=home / ".local/bin/agy")
+        for kind, name in (("codex", "codex" + end), ("gemini", "agy" + end)):
+            self.eq(kind + ": not installed", None, local.find(kind))
+            if not windows:
+                put(self.root / "brew" / name, 0o644)
+                self.eq(kind + ": a file that cannot run", None, local.find(kind))
+                self.eq(kind + ": Homebrew, outside the PATH", put(self.root / "brew" / name), local.find(kind))
+                os.unlink(self.root / "brew" / name)
+            on_path = put(bin / name)
+            self.eq(kind + ": in the PATH", same(on_path), same(local.find(kind)))
+            installed = put(own[kind])
+            self.eq(kind + ": both places", same(on_path if kind == "codex" else installed), same(local.find(kind)))
+            os.unlink(bin / name)
+            self.eq(kind + ": the installer's folder, outside the PATH", same(installed), same(local.find(kind)))
+
+    def test_program_environment(self):
+        show = [sys.executable, "-I", "-c", "import json,os;print(json.dumps(dict(os.environ)))"]
+        with mock.patch.dict(os.environ, DBUS_SESSION_BUS_ADDRESS="unix:path=/x", XDG_RUNTIME_DIR="/x", OPENAI_API_KEY="k", GEMINI_API_KEY="k"):
+            seen = json.loads(local._run(show, self.root, 30).stdout)
+        self.eq("the way to the keyring is kept, keys are not", (True, True, False, False), tuple(name in seen for name in ("DBUS_SESSION_BUS_ADDRESS", "XDG_RUNTIME_DIR", "OPENAI_API_KEY", "GEMINI_API_KEY")))
+        self.eq("the folder of the program is in its PATH", True, os.path.dirname(sys.executable) in seen["PATH"].split(os.pathsep))
 
     def test_search(self):
         for n in range(1, 6):
