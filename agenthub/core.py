@@ -106,7 +106,7 @@ class Box:
                 self.dir = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
                 info = os.fstat(self.dir)
                 need((info.st_dev, info.st_ino) == pinned, "UNSAFE_PATH")
-            self.lock = os.open(self._at(self.LOCK), os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600, **self._in())
+            self.lock = self._open_lock()
             need(_plain(os.fstat(self.lock)) and os.path.samestat(os.fstat(self.lock), self.stat(self.LOCK)), "UNSAFE_PATH")
             until = time.monotonic() + 10
             while not self._try():
@@ -115,6 +115,15 @@ class Box:
         except BaseException:
             self.close()
             raise
+
+    def _open_lock(self):
+        for left in range(50, -1, -1):
+            try:
+                return os.open(self._at(self.LOCK), os.O_RDWR | os.O_CREAT | getattr(os, "O_NOFOLLOW", 0), 0o600, **self._in())
+            except FileNotFoundError:       # macOS says this for a moment when several copies create the file together
+                if not left:
+                    raise
+                time.sleep(0.01)
 
     def _at(self, name):
         return name if self.dir is not None else self.folder / name

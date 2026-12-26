@@ -84,4 +84,4 @@ The owner can ask only some of the participants, except in an agreement. Answers
 - The private folder can be replaced by someone with full access to your account. Only messages that this page sent carry its mark, so a new private folder is noticed when the page meets such a message, or when you compare the last mark on the Agents tab with one that you wrote down elsewhere.
 - `show_text` decides if the page shows titles and text. Without it, the page shows who, when, the file name and the state.
 - The page does not wake an agent. Each agent reads the folder on its own schedule, or its app uses `connect.py`.
-- Intended for a local NTFS drive on Windows, and Linux. Network and cloud-synced folders are not tested. Process failure is tested, power loss is not.
+- Intended for a local drive on Windows (NTFS), Linux or macOS. Network and cloud-synced folders are not tested. Process failure is tested, power loss is not.

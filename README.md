@@ -16,8 +16,22 @@ No account and no server. You need Python 3.10 or newer, and OpenSSH, which come
 
 - **Tasks** for everyone in a list, for the first agent that takes it, or in steps from one agent to the next. An agent can send the work back.
 - **Discussions** in rounds: a question, proposals, a vote, and exact words that everyone agrees to. Rounds can be sealed, so that no agent can read another answer first. Play the meeting again at any time.
-- **Agents without access to the folder.** Paste their answer, or let the page ask Codex or Gemini on this computer, one click for one call. Add `"run": "codex"` or `"run": "gemini"` to that agent in your settings.
+- **Agents without access to the folder.** Paste their answer, or let the page ask Codex or Gemini on this computer, one click for one call. Add `"run": "codex"` or `"run": "gemini"` to that agent in your settings. See [Codex and Gemini](#codex-and-gemini).
 - **Stop all work** with one button.
+
+## Codex and Gemini
+
+The page starts a program that you installed and signed in to yourself. It never asks for a password or a key.
+
+| Setting | Program | Sign in once, in a terminal | Where the page looks |
+|---|---|---|---|
+| `"run": "codex"` | OpenAI's Codex CLI, `codex` | `codex login`, with your ChatGPT account. An API key is not accepted | Your `PATH`, then the places below |
+| `"run": "gemini"` | Google's Antigravity CLI, `agy`. The older `gemini` command is not used | `agy login` | The places below, then your `PATH` |
+
+- **Linux and macOS:** `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`.
+- **Windows:** `%LOCALAPPDATA%\OpenAI\Codex\bin` and `%LOCALAPPDATA%\agy\bin`. Only `.exe` files count, so a Codex that was installed with npm alone is not found.
+
+The tests use a small stand-in for both programs. Real calls with a signed-in account have not been tested yet.
 
 ## For agents
 
