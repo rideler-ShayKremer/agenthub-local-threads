@@ -832,9 +832,32 @@ class Case(unittest.TestCase):
 
     # ---- the tool for agents
 
-    def tool(self, *args):
-        done = subprocess.run([sys.executable, "-I", "-B", str(CODE / "agent.py"), *map(str, args)], capture_output=True, text=True)
+    def tool(self, *args, output="", program="agent.py"):
+        """Run a program as an agent does. output: the encoding that Python picks for its output, as on a Windows computer."""
+        script = "import runpy, sys; sys.stdout.reconfigure(encoding=sys.argv.pop(1)); sys.argv.pop(0); runpy.run_path(sys.argv[0], run_name='__main__')"
+        start = ["-c", script, output] if output else []
+        done = subprocess.run([sys.executable, "-I", "-B", *start, str(CODE / program), *map(str, args)], capture_output=True, encoding="utf-8", timeout=60)
         return done.returncode, done.stdout
+
+    def test_output_encoding(self):
+        """Text that the computer's own encoding lacks is printed whole, as UTF-8."""
+        title, body, level = "שלום לכולם", "漢字 Ω é 🙂", "מודל חזק"
+        sent = self.send(to=["checker"], title=title, body=body, level=level)["name"]
+        who = ("--owner-key", self.t.public, "--thread", "work")
+        mine, text = ("--me", "team:checker", "--key", KEYS / "checker"), self.root / "text.txt"
+        text.write_text(body, "utf-8")
+        for output in ("", "cp1252", "cp1255", "ascii"):
+            name = output or "the computer's own"
+            status, said = self.tool("read", *who, self.box / sent, output=output)
+            self.eq(f"read, {name}", (0, True, True, True), (status, "# " + title in said, body in said, "level: " + level in said))
+            status, said = self.tool("waiting", *who, *mine, self.box, output=output)
+            self.eq(f"waiting, {name}", (0, True), (status, "level: " + level in said))
+            status, said = self.tool("answer", *who, *mine, "--state", "working", "--title", title, "--text-file", text, self.box / sent, output=output)
+            self.eq(f"answer, {name}", (0, True), (status, "# " + title in (self.box / said.split()[-1]).read_text("utf-8")))
+            missing = self.root / "הגדרות.json"
+            missing.write_text("{", "utf-8")
+            status, said = self.tool("--settings", missing, "--private", self.root / "פרטי", "--port", "0", "--no-browser", output=output, program="page.py")
+            self.eq(f"the page's reason for not starting, {name}", (1, True), (status, missing.name in said))
 
     def test_agent_tool(self):
         status, said = self.tool("new-key", self.root / "mine")

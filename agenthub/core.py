@@ -7,6 +7,7 @@ import re
 import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 import time
 import unicodedata
@@ -42,6 +43,12 @@ class HubError(Exception):
 def need(ok, code, detail=""):
     if not ok:
         raise HubError(code, detail)
+
+
+def print_utf8():
+    """Print as UTF-8, like the messages. Windows can pick an encoding that lacks their letters, and then print fails."""
+    if sys.stdout:          # pythonw has none
+        sys.stdout.reconfigure(encoding="utf-8", errors="backslashreplace")
 
 
 def sha(raw):
