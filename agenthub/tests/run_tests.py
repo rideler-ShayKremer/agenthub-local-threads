@@ -189,6 +189,18 @@ class Case(unittest.TestCase):
             p.stdin.write("\n"), p.stdin.flush()
         return [p.communicate(timeout=120)[0].split() for p in running]
 
+    def test_lock_created_together(self):
+        real, left = os.open, [2]
+
+        def flaky(path, flags, *args, **kw):
+            if str(path).endswith(core.Box.LOCK) and left[0]:
+                left[0] -= 1
+                raise FileNotFoundError(2, "as macOS does")
+            return real(path, flags, *args, **kw)
+        with mock.patch.object(os, "open", flaky):
+            self.send()
+        self.eq("a lock file that several copies create together", (0, 1), (left[0], len(files(self.box))))
+
     def test_many_copies(self):
         same, clash = rid(), rid()
         said = self.copies([[(same, "b"), (clash, f"text {n}")] for n in range(4)])
