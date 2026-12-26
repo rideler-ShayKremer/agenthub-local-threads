@@ -16,4 +16,8 @@ jobs:
           persist-credentials: false
       - run: go install github.com/zricethezav/gitleaks/v8@v8.30.1
       - run: python -I -B tools/test_leak_check.py
-      - run: python -I -B tools/leak_check.py
+      # A pushed tag is checked by name, because its message is not part of HEAD.
+      - run: python -I -B tools/leak_check.py "$REVISION"
+        shell: bash
+        env:
+          REVISION: ${{ github.ref_type == 'tag' && github.ref || 'HEAD' }}

@@ -75,7 +75,7 @@ class LeakCheck(unittest.TestCase):
 
     def test_secret_in_tag_message_fails(self):
         self.git("tag", "-a", "v1", "-m", f"Use {FAKE}")
-        self.assertIn("message of tag", self.check("v1", code=1))
+        self.assertIn("message of tag", self.check("refs/tags/v1", code=1))
 
     def test_secret_in_merge_commit_fails(self):
         self.git("checkout", "-q", "-b", "side")
