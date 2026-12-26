@@ -23,7 +23,7 @@ from agent import Thread
 from core import HubError, Log
 from team import Team
 
-LOG, KEYS = {}, Path(tempfile.mkdtemp(prefix="agenthub-test-keys-"))
+LOG, KEYS = {}, Path(tempfile.mkdtemp(prefix="agenthub-test-keys-")).resolve()
 rid = lambda: str(uuid.uuid4())
 PUBLIC = {}
 
@@ -44,7 +44,7 @@ def files(box):
 
 class Case(unittest.TestCase):
     def setUp(self):
-        self.root = Path(tempfile.mkdtemp(prefix="agenthub-test-"))
+        self.root = Path(tempfile.mkdtemp(prefix="agenthub-test-")).resolve()      # macOS: the temporary folder is behind a link, which the page refuses
         self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
         self.dir, self.safe = self.root / "threads", self.root / "private"
         self.box, self.other = self.dir / "work" / "messages", self.dir / "other" / "messages"
